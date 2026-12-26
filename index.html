@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c120c">
+<title>AccentAtlas — Dig for the accent</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛏️</text></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+/* =====================================================================
+   CLIPS — EDIT THIS
+   file   : MP3 path relative to index.html (case-sensitive on GitHub)
+   answer : an id from the PLACES table further down
+   text   : what the clip says (spoken by the browser voice if no MP3)
+   voice  : language code for that fallback voice
+   ===================================================================== */
+const CLIPS = [
+  { file: "audio/clip_01.mp3", answer: "scottish",   voice: "en-GB", text: "The weather has been rather lovely this week, hasn't it?" },
+  { file: "audio/clip_02.mp3", answer: "nigerian",   voice: "en-NG", text: "Please meet me at the market before the shops close." },
+  { file: "audio/clip_03.mp3", answer: "spanish",    voice: "es-ES", text: "Hola, ¿podrías decirme dónde está la estación de tren?" },
+  { file: "audio/clip_04.mp3", answer: "brazilian",  voice: "pt-BR", text: "Bom dia! Eu gostaria de um café, por favor." },
+  { file: "audio/clip_05.mp3", answer: "polish",     voice: "pl-PL", text: "Dzień dobry, czy może mi pan pomóc?" },
+  { file: "audio/clip_06.mp3", answer: "japanese",   voice: "ja-JP", text: "すみません、駅はどこですか。" },
+  { file: "audio/clip_07.mp3", answer: "australian", voice: "en-AU", text: "We're heading down to the beach this afternoon." },
+  { file: "audio/clip_08.mp3", answer: "indian",     voice: "en-IN", text: "Kindly send me the details by tomorrow morning." },
+  { file: "audio/clip_09.mp3", answer: "french",     voice: "fr-FR", text: "Excusez-moi, à quelle heure part le prochain train ?" },
+  { file: "audio/clip_10.mp3", answer: "german",     voice: "de-DE", text: "Entschuldigung, wie komme ich zum Bahnhof?" },
+  { file: "audio/clip_11.mp3", answer: "irish",      voice: "en-IE", text: "Sure, I'll see you down the road in a little while." },
+  { file: "audio/clip_12.mp3", answer: "korean",     voice: "ko-KR", text: "안녕하세요, 만나서 반갑습니다." }
+];
+const ROUNDS = 5;
+const ROUND_SECONDS = 15;
+const MAX_PLAYERS = 6;
+</script>
+<style>
+:root{--ink:#140d09;--dirt:#3b271a;--dirt2:#5c3b22;--stone:#8b8378;--stone2:#4a453f;--moss:#6f9a3c;--moss2:#3f5f22;
+  --amber:#ffc24a;--terra:#c8643c;--text:#f8ecd2;--muted:#c6b193;
+  --title:"Press Start 2P",ui-monospace,Menlo,Consolas,monospace;--body:"VT323",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font:21px/1.15 var(--body);color:var(--text);background:var(--ink);min-height:100vh;min-height:100dvh}
+#bg{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:0}
+main{position:relative;z-index:1;max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh;padding:12px 12px 24px;display:flex;flex-direction:column}
+section{display:flex;flex-direction:column;gap:12px}
+#title,#custom,#lobby{margin:auto 0}
+.box{background:#2a1b12f2;border:4px solid var(--ink);box-shadow:inset 0 0 0 4px var(--dirt2),0 6px 0 #0008;padding:14px}
+button{font:12px/1.4 var(--title);color:var(--text);background:var(--stone2);border:4px solid var(--ink);padding:13px 12px;cursor:pointer;
+  box-shadow:inset 4px 4px 0 #ffffff38,inset -4px -4px 0 #0006;text-shadow:2px 2px 0 var(--ink)}
+button:hover:not(:disabled){filter:brightness(1.2)}
+button:active:not(:disabled){transform:translateY(3px)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.big{font-size:16px;padding:20px 12px}
+.green{background:var(--moss2)}.gold{background:#8a5a12}
+.small{font:19px var(--body);padding:5px 10px}
+input{font:23px var(--body);color:var(--text);background:#120c08;border:4px solid var(--stone2);padding:10px;width:100%;border-radius:0}
+.row{display:flex;gap:10px;align-items:stretch}.row>*{flex:1}
+.msg{color:var(--amber);text-align:center;min-height:1em}
+.center{text-align:center}
+h2{font:14px/1.6 var(--title);color:var(--amber);text-align:center;text-shadow:3px 3px 0 var(--ink)}
+
+.logo{font-family:var(--title);text-align:center;font-size:clamp(30px,11vw,56px);line-height:1.25;margin-bottom:8px}
+.logo b,.logo em{display:block;font-style:normal;font-weight:400}
+.logo b{color:#aede5c;text-shadow:3px 3px 0 var(--moss2),6px 6px 0 var(--ink),-3px 0 0 var(--ink),0 -3px 0 var(--ink),0 9px 0 var(--ink)}
+.logo em{color:var(--amber);text-shadow:3px 3px 0 var(--terra),6px 6px 0 var(--ink),-3px 0 0 var(--ink),0 -3px 0 var(--ink),0 9px 0 var(--ink)}
+.tag{background:#1c120cd9;border:3px solid var(--ink);padding:6px;text-align:center;text-shadow:2px 2px 0 var(--ink);font-size:24px}
+#code{text-transform:uppercase;text-align:center;letter-spacing:6px}
+
+#preview{width:180px;height:190px;margin:0 auto;display:block}
+.opt{display:flex;align-items:center;gap:8px;margin-top:9px}
+.opt>span{width:66px;flex:none;color:var(--muted)}
+.swatches{display:flex;gap:7px;flex-wrap:wrap}
+.sw{width:34px;height:34px;padding:0;border-width:3px}
+.sw[aria-pressed="true"],.pk[aria-pressed="true"]{outline:3px solid var(--amber);outline-offset:1px}
+.pk{font:19px var(--body);padding:4px 8px}
+
+.code{font:32px var(--title);color:var(--amber);text-align:center;letter-spacing:8px;margin:8px 0}
+#lineup{width:100%;height:200px;display:block;border:4px solid var(--ink)}
+
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chip{background:var(--stone2);border:3px solid var(--ink);padding:3px 9px}
+#clock{font:30px var(--title);color:var(--amber);text-shadow:4px 4px 0 var(--ink);min-width:2.2em;text-align:center}
+#clock.low{color:#ff6b52;animation:beat .5s steps(2) infinite}
+@keyframes beat{50%{transform:scale(1.18)}}
+#panel{min-height:172px;display:flex;flex-direction:column;justify-content:center;gap:9px}
+.combo{position:relative}
+#list{list-style:none;position:absolute;z-index:6;left:0;right:0;top:100%;max-height:220px;overflow-y:auto;background:var(--dirt);border:4px solid var(--ink)}
+#list li{padding:9px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+#list li small{color:var(--muted);font-size:18px}
+#list li[aria-selected="true"]{background:var(--moss2)}
+.badge{color:var(--amber);font-size:18px}
+.link{background:none;border:0;box-shadow:none;text-shadow:none;font:18px var(--body);text-decoration:underline;color:var(--muted);padding:0}
+#banner{text-align:center}
+#banner .who{font:12px/1.6 var(--title);color:var(--amber)}
+#banner .big-line{font-size:26px}
+#banner .gain{font:18px/1.6 var(--title)}
+#stage{width:100%;height:clamp(300px,52vh,460px);display:block;border:4px solid var(--ink)}
+.ranks{list-style:none;text-align:left}
+.ranks li{display:flex;justify-content:space-between;gap:8px;border-bottom:2px dashed var(--dirt2);padding:4px 0}
+#mute{position:fixed;right:8px;bottom:8px;z-index:8;font:17px var(--body);padding:3px 8px}
+@media (prefers-reduced-motion:reduce){#clock.low{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<main>
+  <section id="title">
+    <h1 class="logo" aria-label="Accent Atlas"><b>ACCENT</b><em>ATLAS</em></h1>
+    <p class="tag">Name the accent. Dig the deepest.</p>
+    <button class="big green" id="soloBtn">⛏ PLAY SOLO</button>
+    <button class="big gold" id="hostBtn">⚑ HOST A ROOM</button>
+    <form class="box row" id="joinForm">
+      <input id="code" maxlength="4" placeholder="CODE" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button>JOIN ROOM</button>
+    </form>
+    <p class="msg" id="titleMsg" role="status"></p>
+  </section>
+
+  <section id="custom" hidden>
+    <h2>YOUR MINER</h2>
+    <div class="box">
+      <canvas id="preview" aria-label="Preview of your miner"></canvas>
+      <input id="name" maxlength="10" placeholder="Player name" aria-label="Player name" autocomplete="off">
+      <div class="opt"><span>Helmet</span><div class="swatches" id="optHat"></div></div>
+      <div class="opt"><span>Overalls</span><div class="swatches" id="optShirt"></div></div>
+      <div class="opt"><span>Skin</span><div class="swatches" id="optSkin"></div></div>
+      <div class="opt"><span>Pickaxe</span><div class="swatches" id="optPick"></div></div>
+    </div>
+    <button class="big green" id="readyBtn">READY!</button>
+    <button class="small" id="cancelBtn">Back</button>
+    <p class="msg" id="customMsg" role="status"></p>
+  </section>
+
+  <section id="lobby" hidden>
+    <div class="box center">
+      <p>ROOM CODE</p>
+      <div class="code" id="roomCode"></div>
+      <button class="small" id="copyBtn">Copy invite link</button>
+    </div>
+    <canvas id="lineup" aria-label="Miners in the room"></canvas>
+    <p class="msg" id="lobbyMsg" role="status"></p>
+    <button class="big green" id="startBtn">START DIG</button>
+    <div class="row"><button class="small" id="editBtn">Change miner</button><button class="small" id="leaveBtn">Leave room</button></div>
+  </section>
+
+  <section id="game" hidden>
+    <div class="top">
+      <span class="chip" id="roundChip"></span>
+      <span id="clock" role="timer"></span>
+      <button class="small" id="quitBtn">Quit</button>
+    </div>
+    <div class="box" id="panel">
+      <div id="guessUi">
+        <div class="top"><button class="small" id="replayBtn">↻ Replay</button><span class="badge" id="testBadge" hidden>No MP3 loaded — test mode</span><button class="link" id="peekBtn" hidden>Peek</button></div>
+        <p class="msg" id="audioMsg"></p>
+        <div class="combo">
+          <input id="guess" placeholder="Type a language or accent…" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-label="Your guess" aria-expanded="false" aria-controls="list">
+          <ul id="list" role="listbox" hidden></ul>
+        </div>
+        <button class="green" id="lockBtn" style="width:100%;margin-top:9px">LOCK IN</button>
+      </div>
+      <div id="banner" aria-live="polite" hidden></div>
+    </div>
+    <canvas id="stage" aria-label="Mine shafts showing each player's depth and score"></canvas>
+  </section>
+</main>
+<button id="mute" aria-pressed="false">Sound: on</button>
+
+<script>
+/* PLACES: [id, name, family, closeGroup, lat, lng, search words] */
+const PLACES = [
+  // English accents
+  ["english_rp","English (Southern British)","Germanic","english",51.5,-0.1,"rp london received pronunciation british england uk"],
+  ["midlands","English (West Midlands)","Germanic","english",52.5,-1.9,"brummie black country birmingham british uk"],
+  ["northern","English (Northern England)","Germanic","english",53.8,-2.0,"yorkshire manchester lancashire geordie scouse british uk"],
+  ["scottish","Scottish English","Germanic","english",56.0,-3.8,"scotland glasgow edinburgh british uk"],
+  ["welsh_en","Welsh English","Germanic","english",51.7,-3.4,"wales cardiff british uk"],
+  ["irish","Irish English","Germanic","english",53.3,-7.0,"ireland dublin"],
+  ["american","American English","Germanic","english",40.0,-89.0,"usa us midwest general"],
+  ["southern_us","Southern American English","Germanic","english",32.5,-90.0,"texas usa us deep south"],
+  ["newyork","New York English","Germanic","english",40.7,-74.0,"usa us brooklyn"],
+  ["canadian","Canadian English","Germanic","english",45.4,-75.7,"canada"],
+  ["jamaican","Jamaican English","Germanic","english",18.1,-77.3,"jamaica patois caribbean"],
+  ["australian","Australian English","Germanic","english",-33.9,151.2,"australia aussie"],
+  ["newzealand","New Zealand English","Germanic","english",-41.3,174.8,"kiwi"],
+  ["southafrican","South African English","Germanic","english",-26.2,28.0,"south africa"],
+  ["nigerian","Nigerian English","Germanic","english",9.1,7.5,"nigeria lagos abuja west africa"],
+  ["ghanaian","Ghanaian English","Germanic","english",5.6,-0.2,"ghana accra west africa"],
+  ["kenyan","Kenyan English","Germanic","english",-1.3,36.8,"kenya nairobi east africa"],
+  ["indian","Indian English","Germanic","english",21.0,78.0,"india"],
+  ["singaporean","Singaporean English","Germanic","english",1.35,103.8,"singapore singlish"],
+  // Germanic
+  ["german","German","Germanic","german",51.0,10.0,"deutsch germany"],
+  ["austrian","Austrian German","Germanic","german",48.2,16.4,"austria vienna"],
+  ["swissgerman","Swiss German","Germanic","german",47.4,8.5,"switzerland zurich"],
+  ["dutch","Dutch","Germanic","dutch",52.2,5.3,"netherlands holland"],
+  ["flemish","Flemish","Germanic","dutch",51.0,4.4,"belgium belgian"],
+  ["afrikaans","Afrikaans","Germanic","dutch",-33.9,18.4,"south africa"],
+  ["swedish","Swedish","Germanic","nordic",59.3,18.1,"sweden"],
+  ["norwegian","Norwegian","Germanic","nordic",59.9,10.7,"norway"],
+  ["danish","Danish","Germanic","nordic",55.7,12.6,"denmark"],
+  ["icelandic","Icelandic","Germanic","icelandic",64.1,-21.9,"iceland"],
+  // Romance
+  ["spanish","Spanish (Spain)","Romance","spanish",40.4,-3.7,"espanol castilian"],
+  ["mexican","Mexican Spanish","Romance","spanish",19.4,-99.1,"mexico"],
+  ["argentinian","Argentinian Spanish","Romance","spanish",-34.6,-58.4,"argentina rioplatense"],
+  ["colombian","Colombian Spanish","Romance","spanish",4.7,-74.1,"colombia"],
+  ["portuguese","Portuguese (Portugal)","Romance","portuguese",39.6,-8.0,"portugues lisbon"],
+  ["brazilian","Brazilian Portuguese","Romance","portuguese",-15.8,-47.9,"brazil brasil"],
+  ["french","French","Romance","french",47.0,2.5,"francais france"],
+  ["quebecois","Québécois French","Romance","french",46.8,-71.2,"quebec canada"],
+  ["italian","Italian","Romance","italian",42.5,12.5,"italiano italy"],
+  ["romanian","Romanian","Romance","romanian",45.9,25.0,"romania moldovan"],
+  ["catalan","Catalan","Romance","catalan",41.4,2.2,"barcelona"],
+  // Slavic, Baltic
+  ["polish","Polish","Slavic","westslavic",52.0,19.0,"polski poland"],
+  ["czech","Czech","Slavic","westslavic",49.8,15.5,"czechia"],
+  ["slovak","Slovak","Slavic","westslavic",48.7,19.7,"slovakia"],
+  ["russian","Russian","Slavic","eastslavic",55.8,37.6,"russia"],
+  ["ukrainian","Ukrainian","Slavic","eastslavic",50.4,30.5,"ukraine"],
+  ["serbocroatian","Serbo-Croatian","Slavic","southslavic",44.4,18.0,"serbian croatian bosnian montenegrin"],
+  ["bulgarian","Bulgarian","Slavic","southslavic",42.7,25.0,"bulgaria"],
+  ["lithuanian","Lithuanian","Baltic","baltic",55.2,23.9,"lithuania"],
+  ["latvian","Latvian","Baltic","baltic",56.9,24.6,"latvia"],
+  // Other European
+  ["greek","Greek","Hellenic","greek",38.5,23.0,"greece"],
+  ["albanian","Albanian","Albanian","albanian",41.2,20.0,"albania kosovo"],
+  ["irishgaelic","Irish (Gaeilge)","Celtic","gaelic",53.3,-9.0,"gaelic ireland"],
+  ["welsh","Welsh","Celtic","welsh",52.3,-3.8,"cymraeg wales"],
+  ["finnish","Finnish","Uralic","finnic",61.0,25.0,"suomi finland"],
+  ["estonian","Estonian","Uralic","finnic",58.8,25.5,"estonia"],
+  ["hungarian","Hungarian","Uralic","hungarian",47.2,19.4,"magyar hungary"],
+  ["basque","Basque","Basque","basque",43.0,-2.3,"euskara"],
+  // Middle East, Central & South Asia
+  ["turkish","Turkish","Turkic","oghuz",39.9,32.9,"turkey turkiye"],
+  ["azerbaijani","Azerbaijani","Turkic","oghuz",40.4,49.9,"azeri"],
+  ["kazakh","Kazakh","Turkic","kipchak",51.2,71.4,"kazakhstan"],
+  ["arabic_eg","Arabic (Egyptian)","Semitic","arabic",30.0,31.2,"egypt"],
+  ["arabic_lv","Arabic (Levantine)","Semitic","arabic",33.5,36.3,"syria lebanon jordan palestine"],
+  ["arabic_gulf","Arabic (Gulf)","Semitic","arabic",24.7,46.7,"saudi uae emirati kuwait"],
+  ["arabic_ma","Arabic (Moroccan)","Semitic","arabic",33.9,-6.8,"morocco darija"],
+  ["hebrew","Hebrew","Semitic","hebrew",31.8,35.2,"israel"],
+  ["amharic","Amharic","Semitic","ethiopic",9.0,38.7,"ethiopia"],
+  ["persian","Persian (Farsi)","Indo-Iranian","persian",35.7,51.4,"iran dari"],
+  ["hindi","Hindi","Indo-Iranian","hindustani",26.8,80.9,"india"],
+  ["urdu","Urdu","Indo-Iranian","hindustani",31.5,74.3,"pakistan"],
+  ["punjabi","Punjabi","Indo-Iranian","punjabi",31.0,75.0,"panjabi"],
+  ["bengali","Bengali","Indo-Iranian","bengali",23.7,90.4,"bangla bangladesh"],
+  ["tamil","Tamil","Dravidian","dravidian_s",11.0,78.7,"sri lanka india"],
+  ["telugu","Telugu","Dravidian","dravidian_sc",17.4,78.5,"india"],
+  // East & South-East Asia
+  ["mandarin","Mandarin Chinese","Sinitic","mandarin",39.9,116.4,"china putonghua taiwan"],
+  ["cantonese","Cantonese","Sinitic","cantonese",22.3,114.2,"hong kong chinese guangdong"],
+  ["japanese","Japanese","Japonic","japanese",35.7,139.7,"japan nihongo"],
+  ["korean","Korean","Koreanic","korean",37.6,127.0,"korea"],
+  ["vietnamese","Vietnamese","Austroasiatic","vietnamese",21.0,105.8,"vietnam"],
+  ["khmer","Khmer","Austroasiatic","khmer",11.6,104.9,"cambodian cambodia"],
+  ["thai","Thai","Kra-Dai","tai",13.8,100.5,"thailand"],
+  ["lao","Lao","Kra-Dai","tai",18.0,102.6,"laos"],
+  ["indonesian","Indonesian","Austronesian","malay",-6.2,106.8,"indonesia bahasa"],
+  ["malay","Malay","Austronesian","malay",3.1,101.7,"malaysia bahasa"],
+  ["tagalog","Filipino (Tagalog)","Austronesian","philippine",14.6,121.0,"philippines"],
+  // Africa
+  ["swahili","Swahili","Bantu","swahili",-6.8,39.3,"kiswahili tanzania kenya"],
+  ["zulu","Zulu","Bantu","nguni",-29.0,31.0,"isizulu south africa"],
+  ["xhosa","Xhosa","Bantu","nguni",-32.0,27.5,"isixhosa south africa"],
+  ["yoruba","Yoruba","Niger-Congo","yoruba",7.4,3.9,"nigeria"],
+  ["igbo","Igbo","Niger-Congo","igbo",5.9,7.4,"nigeria"],
+  ["hausa","Hausa","Chadic","hausa",12.0,8.5,"nigeria niger"],
+  ["somali","Somali","Cushitic","somali",5.2,46.2,"somalia"]
+].map(([id,name,family,group,lat,lng,extra]) => ({id,name,family,group,lat,lng,extra}));
+const BY_ID = Object.fromEntries(PLACES.map(p => [p.id, p]));
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const shuffle = a => { for (let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
+
+/* ---------- scoring: five tiers ---------- */
+const TIERS = {
+  0:  {layers:0, ore:null},
+  50: {layers:1, ore:"coal"},
+  100:{layers:2, ore:"iron"},
+  200:{layers:4, ore:"gold"},   // becomes emerald for very near misses
+  300:{layers:6, ore:"diamond"}
+};
+const ORE_COL = {coal:"#1d1a19",iron:"#f1ded0",gold:"#ffd23a",emerald:"#3fe06c",diamond:"#6ff3ff"};
+function haversine(a,b){
+  const rad = d => d*Math.PI/180;
+  const h = Math.sin(rad(b.lat-a.lat)/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(rad(b.lng-a.lng)/2)**2;
+  return 2*6371*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function judge(answerId, guessId){
+  const a = BY_ID[answerId], g = BY_ID[guessId];
+  if (!g) return {pts:0, ore:null, km:null, why:"No guess"};
+  const km = haversine(a,g);
+  let pts = 0, why = "Unrelated and far away";
+  if (a === g){ pts=300; why="Exact match!"; }
+  else if (a.group === g.group && km <= 6000){ pts=200; why="Very close accent or sister language"; }
+  else if (a.group === g.group || a.family === g.family){ pts=100; why="Same language family"; }
+  else if (km <= 2500){ pts=50; why="Wrong family, but nearby"; }
+  const ore = pts === 200 && km <= 1500 ? "emerald" : TIERS[pts].ore;
+  return {pts, ore, km, why};
+}
+
+/* ---------- sound effects (all synthesised) ---------- */
+let ac = null, muted = false, noiseBuf = null;
+const synth = window.speechSynthesis || null;
+let speechPrimed = false;
+function unlockAudio(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC){
+    ac = ac || new AC();
+    if (ac.state === "suspended") ac.resume();
+  }
+  if (synth && !speechPrimed){ speechPrimed = true; const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); }
+}
+document.addEventListener("click", unlockAudio, true);
+function tone(f, at=0, dur=.1, type="square", vol=.06, to){
+  if (!ac || muted) return;
+  const t = ac.currentTime+at, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f,t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to,t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
+}
+function noise(at, dur, freq, vol){
+  if (!ac || muted) return;
+  if (!noiseBuf){
+    noiseBuf = ac.createBuffer(1, ac.sampleRate/2, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  }
+  const t = ac.currentTime+at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noiseBuf; f.type = "lowpass"; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  s.connect(f).connect(g).connect(ac.destination); s.start(t); s.stop(t+dur);
+}
+const sfx = {
+  tick: urgent => tone(urgent ? 1200 : 760, 0, .05, "square", urgent ? .07 : .035),
+  lock: () => { tone(520,0,.07); tone(780,.07,.1); },
+  clink: () => { tone(1900,0,.07,"square",.05,900); tone(2600,.02,.09,"triangle",.05); },
+  crunch: () => { noise(0,.16,1100,.3); noise(.07,.1,500,.25); },
+  clunk: () => { tone(130,0,.22,"square",.12,55); noise(0,.08,300,.3); },
+  chime: () => [1047,1319,1568,2093,2637].forEach((f,i) => tone(f,i*.08,.25,"triangle",.09)),
+  ore: () => { tone(660,0,.08); tone(990,.08,.14); },
+  fanfare: () => [523,523,523,698,880,784,880,1047].forEach((f,i) => tone(f,i*.13,i===7?.5:.12,"square",.07))
+};
+$("mute").onclick = () => {
+  muted = !muted;
+  $("mute").textContent = "Sound: " + (muted ? "off" : "on");
+  $("mute").setAttribute("aria-pressed", muted);
+};
+
+/* ---------- clip audio: MP3 first, browser voice fallback ---------- */
+const player = new Audio();
+const missing = new Set();
+let playToken = 0, voices = synth ? synth.getVoices() : [];
+synth?.addEventListener?.("voiceschanged", () => voices = synth.getVoices());
+function stopClip(){ playToken++; player.onerror = player.onplaying = null; player.pause(); synth?.cancel(); }
+function playClip(i){
+  stopClip();
+  const token = playToken, clip = CLIPS[i];
+  $("audioMsg").textContent = "";
+  setTestMode(missing.has(i));
+  if (missing.has(i)) return speak(clip);
+  const fallback = () => { if (token !== playToken || missing.has(i)) return; missing.add(i); setTestMode(true); speak(clip); };
+  player.onerror = fallback;
+  player.onplaying = () => setTestMode(false);
+  player.src = clip.file;
+  player.play().catch(e => {
+    if (token !== playToken) return;
+    if (e.name === "NotAllowedError") $("audioMsg").textContent = "Tap Replay to hear the clip.";
+    else if (e.name !== "AbortError") fallback();
+  });
+}
+function setTestMode(on){ $("testBadge").hidden = !on; $("peekBtn").hidden = !(on && mode === "solo"); }
+function speak(clip){
+  if (!synth){ $("audioMsg").textContent = "No browser voice on this device."; return; }
+  const u = new SpeechSynthesisUtterance(clip.text);
+  const code = v => v.lang.replace("_","-").toLowerCase(), want = clip.voice.toLowerCase();
+  const voice = voices.find(v => code(v) === want) || voices.find(v => code(v).split("-")[0] === want.split("-")[0]);
+  if (voice) u.voice = voice;
+  u.lang = clip.voice; u.rate = .95;
+  synth.speak(u);
+}
+
+/* ---------- pixel miner ---------- */
+const HATS = ["#ffc24a","#d9503a","#4d8fd6","#6f9a3c","#b76bd1","#e8e2d6"];
+const SHIRTS = ["#3f6ea8","#a8473a","#4f7d35","#7a5aa6","#c07a28","#4a4a55"];
+const SKINS = ["#ffd9b8","#eab184","#c98a5b","#94603c","#63402b"];
+const PICKS = [["Wood","#a9692f"],["Iron","#d6d6da"],["Gold","#ffd23a"],["Diamond","#6ff3ff"]];
+/* draws a miner with feet at (x,y). swing: 0 rest, -1 raised, 1 strike */
+function drawMiner(g, x, y, p, t, swing=0){
+  const R = (c,a,b,w,h) => { g.fillStyle = c; g.fillRect(a,b,w,h); };
+  const breathe = swing === 0 && Math.sin(t/420 + x) > 0 ? 1 : 0;
+  g.save(); g.translate(Math.round(x), Math.round(y));
+  R("#140d09",-6,-4,5,4); R("#140d09",1,-4,5,4);                 // boots
+  R(SHIRTS[p.shirt],-5,-7,4,3); R(SHIRTS[p.shirt],1,-7,4,3);     // legs
+  g.translate(0, breathe);
+  R("#140d09",-6,-13,12,7); R(SHIRTS[p.shirt],-5,-13,10,6);
+  R("#e8d9b5",-3,-13,2,3); R("#e8d9b5",1,-13,2,3); R(SHIRTS[p.shirt],-3,-11,6,3);
+  R("#140d09",-6,-20,12,7); R(SKINS[p.skin],-5,-19,10,6);        // head
+  R("#140d09",-3,-17,2,2); R("#140d09",2,-17,2,2);
+  R("#140d09",-7,-23,14,5); R(HATS[p.hat],-6,-21,12,2); R(HATS[p.hat],-4,-23,8,2);
+  R("#fff6c9",-1,-22,3,2);                                       // lamp
+  R(SKINS[p.skin],-7,-11,2,3);
+  // pickaxe pivots at the right hand; bounces gently while idle
+  const idle = Math.sin(t/260 + x) > .4 ? -.15 : 0;
+  const angle = swing === -1 ? -.7 : swing === 1 ? 2.3 : .45 + idle;
+  g.translate(6,-10); g.rotate(angle);
+  R("#140d09",-2,-12,4,15); R("#8a5526",-1,-11,2,13);
+  R("#140d09",-7,-15,14,5); R(PICKS[p.pick][1],-5,-14,10,2); R(PICKS[p.pick][1],-6,-12,2,2); R(PICKS[p.pick][1],4,-12,2,2);
+  R(SKINS[p.skin],-2,-1,4,3);
+  g.restore();
+}
+
+/* ---------- canvas helpers & terrain ---------- */
+function fit(c){
+  const d = Math.min(window.devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w*d) || c.height !== Math.round(h*d)){ c.width = Math.round(w*d); c.height = Math.round(h*d); }
+  const g = c.getContext("2d");
+  g.setTransform(d,0,0,d,0,0); g.imageSmoothingEnabled = false; g.clearRect(0,0,w,h);
+  return [g,w,h];
+}
+const hash = (a,b) => { const n = Math.sin(a*127.1 + b*311.7)*43758.5453; return n - Math.floor(n); };
+const LH = 14;   // height of one dig layer, in world pixels
+const BANDS = [[0,"#6b4428","#4e311c","#86603b"],[8,"#7a4430","#5c3022","#9a5d42"],[16,"#57524b","#403c37","#716b62"],[24,"#35333c","#24222a","#4a4753"]];
+const band = row => BANDS.filter(b => row >= b[0]).pop() || BANDS[0];
+function terrain(g, x0, x1, y0, y1){
+  for (let row = Math.max(0,Math.floor(y0/LH)); row*LH < y1; row++){
+    const [,base,dark,light] = band(row);
+    g.fillStyle = base; g.fillRect(x0, row*LH, x1-x0, LH+.5);
+    for (let cx = Math.floor(x0/8); cx*8 < x1; cx++){
+      const h = hash(cx,row), h2 = hash(row,cx);
+      g.fillStyle = h > .5 ? dark : light;
+      g.fillRect(cx*8 + Math.floor(h2*6), row*LH + Math.floor(h*11), h > .75 ? 4 : 2, 2);
+      if (h2 > .965 && row > 1){ g.fillStyle = Object.values(ORE_COL)[Math.floor(h*5)]; g.fillRect(cx*8+2,row*LH+5,3,3); g.fillRect(cx*8+5,row*LH+8,2,2); }
+    }
+    g.fillStyle = "#0003"; g.fillRect(x0, row*LH + LH-1, x1-x0, 1);
+  }
+  if (y0 < 0){ g.fillStyle = "#241a3a"; g.fillRect(x0, y0, x1-x0, -y0); g.fillStyle = "#f8ecd2";
+    for (let i=0;i<60;i++) g.fillRect(x0 + hash(i,3)*(x1-x0), y0 + hash(3,i)*-y0*.8, 1, 1); }
+  g.fillStyle = "#6f9a3c"; g.fillRect(x0,0,x1-x0,4); g.fillStyle = "#a6cf5a";
+  for (let cx = Math.floor(x0/5); cx*5 < x1; cx++) g.fillRect(cx*5, -1 - (hash(cx,9)>.6?2:0), 2, 3);
+}
+function lantern(g,x,y,t){
+  const r = 26 + Math.sin(t/190 + x)*2, grad = g.createRadialGradient(x,y,1,x,y,r);
+  grad.addColorStop(0,"#ffc24a66"); grad.addColorStop(1,"#ffc24a00");
+  g.fillStyle = grad; g.fillRect(x-r,y-r,r*2,r*2);
+  g.fillStyle = "#140d09"; g.fillRect(x-3,y-4,6,8); g.fillStyle = "#ffdf80"; g.fillRect(x-2,y-2,4,4);
+}
+function trophy(g,x,y){
+  const R = (c,a,b,w,h) => { g.fillStyle=c; g.fillRect(x+a,y+b,w,h); };
+  R("#140d09",-9,-15,18,9); R("#ffd23a",-6,-14,12,7); R("#ffd23a",-4,-7,8,2); R("#ffd23a",-2,-5,4,3); R("#c8643c",-5,-2,10,3);
+  R("#ffd23a",-8,-13,2,4); R("#ffd23a",6,-13,2,4); R("#fff6c9",-4,-13,2,4);
+}
+
+/* ---------- state ---------- */
+let mode = null;          // "solo" | "host" | "guest"
+let screen = "title";
+let players = [];         // {id,p,score,depth,ores,locked,vScore,vDepth,vY,swing}
+let myId = "me", roomCode = "", phase = "idle";
+let roundNo = 0, clipIndex = 0, deadline = 0, lastTick = 0, seq = 0;
+let focusId = null, winners = [], particles = [];
+const newPlayer = (id,p) => ({id,p,score:0,depth:0,ores:[],locked:false,vScore:0,vDepth:0,vY:0,swing:0});
+const byId = id => players.find(x => x.id === id);
+
+function show(name){
+  screen = name;
+  ["title","custom","lobby","game"].forEach(s => $(s).hidden = s !== name);
+  window.scrollTo(0,0);
+}
+
+/* ---------- character screen ---------- */
+let profile = {name:"", hat:0, shirt:0, skin:1, pick:0};
+try { profile = cleanProfile(JSON.parse(localStorage.getItem("aa_miner")) || profile); } catch(e){}
+function cleanProfile(p){
+  const n = (v,list) => Number.isInteger(v) && v >= 0 && v < list.length ? v : 0;
+  return {name:String(p?.name || "").replace(/\s+/g," ").trim().slice(0,10), hat:n(p?.hat,HATS), shirt:n(p?.shirt,SHIRTS), skin:n(p?.skin,SKINS), pick:n(p?.pick,PICKS)};
+}
+function buildOptions(){
+  [["optHat","hat",HATS],["optShirt","shirt",SHIRTS],["optSkin","skin",SKINS],["optPick","pick",PICKS]].forEach(([el,key,list]) => {
+    $(el).textContent = "";
+    list.forEach((v,i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      if (key === "pick"){ b.className = "pk"; b.textContent = v[0]; b.style.color = v[1]; }
+      else { b.className = "sw"; b.style.background = v; b.setAttribute("aria-label", `${key} colour ${i+1}`); }
+      b.setAttribute("aria-pressed", profile[key] === i);
+      b.onclick = () => { profile[key] = i; buildOptions(); sfx.tick(); };
+      $(el).append(b);
+    });
+  });
+}
+function openCustom(){
+  $("name").value = profile.name;
+  $("customMsg").textContent = "";
+  $("readyBtn").disabled = false;
+  $("readyBtn").textContent = mode === "solo" ? "START DIGGING!" : byId(myId) ? "SAVE MINER" : "ENTER ROOM";
+  buildOptions(); show("custom");
+}
+$("readyBtn").onclick = () => {
+  profile = cleanProfile({...profile, name:$("name").value});
+  if (!profile.name) profile.name = "Miner" + (10 + Math.random()*90 | 0);
+  try { localStorage.setItem("aa_miner", JSON.stringify(profile)); } catch(e){}
+  const me = byId(myId);
+  if (me && mode !== "solo"){            // editing while already in a room
+    me.p = profile;
+    if (mode === "host") pushLobby(); else hostConn.send({t:"profile", p:profile});
+    return openLobby();
+  }
+  if (mode === "solo"){ myId = "me"; players = [newPlayer("me",profile)]; startGame(); }
+  else if (mode === "host") createRoom();
+  else joinRoom();
+};
+$("cancelBtn").onclick = () => byId(myId) && mode !== "solo" ? openLobby() : toTitle();
+
+/* ---------- networking (PeerJS, host is in charge) ---------- */
+const PEER_PREFIX = "accentatlas-mine-";
+let peer = null, hostConn = null, conns = new Map(), beat = 0, joinTimer = 0;
+const makeCode = () => Array.from({length:4}, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.random()*24|0]).join("");
+const newPeer = id => new Peer(id, window.PEER_OPTS || {});   // PEER_OPTS: optional own PeerJS server
+function netClose(){
+  clearInterval(beat); clearTimeout(joinTimer);
+  const p = peer; peer = null; hostConn = null; conns.clear();
+  p?.destroy();
+}
+function toTitle(message=""){
+  seq++; phase = "idle"; stopClip(); netClose();
+  players = []; mode = null; winners = []; focusId = null;
+  show("title"); $("titleMsg").textContent = message;
+}
+const broadcast = msg => conns.forEach(c => c.conn.open && c.conn.send(msg));
+const roster = () => players.map(({id,p,score,depth,ores,locked}) => ({id,p,score,depth,ores,locked}));
+function pushLobby(){
+  conns.forEach((c,id) => c.conn.open && c.conn.send({t:"lobby", you:id, code:roomCode, players:roster()}));
+  updateLobby();
+}
+function netFail(text){
+  netClose(); players = [];
+  $("customMsg").textContent = text; $("readyBtn").disabled = false;
+}
+function createRoom(tries=0){
+  if (!window.Peer) return netFail("Online play couldn't load. Check your connection and reload.");
+  $("readyBtn").disabled = true; $("customMsg").textContent = "Digging a new room…";
+  netClose();
+  const code = makeCode();
+  const me = peer = newPeer(PEER_PREFIX + code);
+  me.on("open", () => {
+    if (peer !== me) return;
+    roomCode = code; myId = "host"; players = [newPlayer("host",profile)]; phase = "lobby";
+    beat = setInterval(() => {
+      conns.forEach(c => { if (Date.now() - c.seen > 15000) dropGuest(c.conn.peer); });
+      broadcast({t:"ping"});
+    }, 3000);
+    openLobby();
+  });
+  me.on("connection", conn => {
+    conn.on("data", m => peer === me && hostReceive(conn, m));
+    conn.on("close", () => peer === me && dropGuest(conn.peer));
+  });
+  me.on("disconnected", () => peer === me && !me.destroyed && me.reconnect());
+  me.on("error", err => {
+    if (peer !== me) return;
+    if (err.type === "unavailable-id" && tries < 5) return createRoom(tries+1);
+    if (phase === "idle") netFail("Couldn't open a room (" + err.type + "). Try again.");
+  });
+}
+function hostReceive(conn, m){
+  if (!m || typeof m !== "object") return;
+  const id = conn.peer;
+  if (m.t === "join"){
+    const why = phase !== "lobby" ? "That game has already started." : players.length >= MAX_PLAYERS ? "That room is full." : "";
+    if (why) return conn.send({t:"refused", why});
+    conns.set(id, {conn, seen:Date.now()});
+    if (!byId(id)) players.push(newPlayer(id, cleanProfile(m.p)));
+    sfx.lock(); return pushLobby();
+  }
+  const c = conns.get(id), pl = byId(id);
+  if (!c || !pl) return;
+  c.seen = Date.now();
+  if (m.t === "profile"){ pl.p = cleanProfile(m.p); pushLobby(); }
+  else if (m.t === "guess" && m.n === roundNo) hostLock(id, m.guess);
+  else if (m.t === "bye") dropGuest(id);
+}
+function dropGuest(id){
+  const c = conns.get(id);
+  if (!c) return;
+  conns.delete(id); c.conn.close();
+  players = players.filter(p => p.id !== id);
+  winners = winners.filter(w => w !== id);
+  if (phase === "lobby") pushLobby();
+  else { broadcast({t:"left", id}); checkAllLocked(); }
+}
+function joinRoom(){
+  if (!window.Peer) return netFail("Online play couldn't load. Check your connection and reload.");
+  $("readyBtn").disabled = true; $("customMsg").textContent = `Looking for room ${roomCode}…`;
+  netClose();
+  const me = peer = newPeer(undefined);
+  let joined = false, heard = Date.now();
+  const fail = text => { if (peer !== me) return; joined ? toTitle(text) : netFail(text); };
+  joinTimer = setTimeout(() => fail("Couldn't reach that room. Check the code, or try another network."), 12000);
+  me.on("open", () => {
+    const conn = hostConn = me.connect(PEER_PREFIX + roomCode, {reliable:true});
+    conn.on("open", () => conn.send({t:"join", p:profile}));
+    conn.on("data", m => {
+      if (peer !== me || !m) return;
+      heard = Date.now();
+      if (m.t === "refused") return fail(m.why);
+      if (m.t === "lobby" && !joined){
+        joined = true; clearTimeout(joinTimer);
+        beat = setInterval(() => {
+          if (Date.now() - heard > 15000) return fail("Lost contact with the host.");
+          conn.open && conn.send({t:"ping"});
+        }, 3000);
+        myId = m.you; players = []; syncPlayers(m.players); phase = "lobby"; return openLobby();
+      }
+      guestReceive(m);
+    });
+    conn.on("close", () => fail("The host closed the room."));
+  });
+  me.on("error", err => fail(err.type === "peer-unavailable" ? `No room called ${roomCode}.` : "Connection problem (" + err.type + ")."));
+}
+/* take the host's list of players, keeping animation state */
+function syncPlayers(list){
+  players = list.map(r => {
+    const old = byId(r.id) || newPlayer(r.id, cleanProfile(r.p));
+    return Object.assign(old, {p:cleanProfile(r.p), score:r.score, depth:r.depth, ores:r.ores, locked:r.locked});
+  });
+}
+function guestReceive(m){
+  if (m.t === "lobby"){
+    syncPlayers(m.players); myId = m.you;
+    if (phase !== "lobby"){ phase = "lobby"; seq++; stopClip(); winners = []; if (screen === "game") openLobby(); }
+    updateLobby();
+  }
+  else if (m.t === "round"){ syncPlayers(m.players); beginRound(m.n, m.clip, m.seconds); }
+  else if (m.t === "locked" && m.n === roundNo){ const p = byId(m.id); if (p && !p.locked){ p.locked = true; if (p.id !== myId) sfx.lock(); } }
+  else if (m.t === "timeup" && m.n === roundNo){ submitGuess(); }
+  else if (m.t === "reveal" && m.n === roundNo){ syncPlayers(m.players); playReveal(m.results, m.answer); }
+  else if (m.t === "final"){ syncPlayers(m.players); showFinal(); }
+  else if (m.t === "left"){ players = players.filter(p => p.id !== m.id); winners = winners.filter(w => w !== m.id); }
+}
+
+/* ---------- lobby ---------- */
+function openLobby(){ show("lobby"); $("roomCode").textContent = roomCode; updateLobby(); }
+function updateLobby(){
+  $("startBtn").hidden = mode !== "host";
+  $("lobbyMsg").textContent = mode === "host"
+    ? (players.length < 2 ? "Share the code. You can also start alone." : `${players.length}/${MAX_PLAYERS} miners ready.`)
+    : "Waiting for the host to start…";
+}
+$("startBtn").onclick = () => startGame();
+$("editBtn").onclick = openCustom;
+$("leaveBtn").onclick = $("quitBtn").onclick = () => {
+  if (mode === "guest" && hostConn?.open) hostConn.send({t:"bye"});
+  toTitle();
+};
+$("copyBtn").onclick = async () => {
+  const link = `${location.origin === "null" ? "" : location.origin}${location.pathname}?room=${roomCode}`;
+  try { await navigator.clipboard.writeText(link); $("copyBtn").textContent = "Copied!"; }
+  catch(e){ $("copyBtn").textContent = link; }
+  setTimeout(() => $("copyBtn").textContent = "Copy invite link", 2500);
+};
+
+/* ---------- rounds (host or solo decides) ---------- */
+let deck = [], guesses = {}, graceTimer = 0;
+function startGame(){
+  const seen = new Set();
+  const valid = shuffle(CLIPS.map((c,i) => i).filter(i => BY_ID[CLIPS[i].answer]));
+  if (!valid.length) return alert("No valid clips. Check the CLIPS array.");
+  deck = valid.filter(i => !seen.has(CLIPS[i].answer) && seen.add(CLIPS[i].answer)).slice(0,ROUNDS);
+  while (deck.length < ROUNDS) deck.push(valid[Math.random()*valid.length|0]);
+  players.forEach(p => Object.assign(p, newPlayer(p.id,p.p)));
+  roundNo = 0;
+  nextRound();
+}
+function nextRound(){
+  if (roundNo >= ROUNDS){ broadcast({t:"final", players:roster()}); return showFinal(); }
+  const n = roundNo + 1;
+  guesses = {};
+  players.forEach(p => p.locked = false);
+  broadcast({t:"round", n, clip:deck[n-1], seconds:ROUND_SECONDS, players:roster()});
+  beginRound(n, deck[n-1], ROUND_SECONDS);
+}
+function beginRound(n, clip, seconds){
+  seq++; clearTimeout(graceTimer);
+  roundNo = n; clipIndex = clip; phase = "guess"; focusId = null; winners = []; particles = [];
+  players.forEach(p => { p.vScore = p.score; p.vDepth = p.depth; p.swing = 0; });
+  if (n === 1) players.forEach(p => p.vY = 0);
+  selected = null; input.value = ""; input.disabled = false; closeList();
+  $("lockBtn").disabled = true; $("lockBtn").textContent = "LOCK IN";
+  $("guessUi").hidden = false; $("banner").hidden = true;
+  $("roundChip").textContent = `Round ${n}/${ROUNDS}`;
+  show("game");
+  deadline = performance.now() + seconds*1000; lastTick = seconds + 1;
+  playClip(clipIndex);
+}
+setInterval(() => {
+  if (phase !== "guess") return;
+  const left = Math.max(0, Math.ceil((deadline - performance.now())/1000));
+  $("clock").textContent = left;
+  $("clock").classList.toggle("low", left <= 5);
+  if (left < lastTick){ lastTick = left; if (left > 0) sfx.tick(left <= 5); }
+  if (left === 0) timeUp();
+}, 100);
+function timeUp(){
+  phase = "waiting";
+  submitGuess();                       // a picked but unlocked guess still counts
+  if (mode === "guest") return;
+  broadcast({t:"timeup", n:roundNo});
+  graceTimer = setTimeout(resolveRound, mode === "solo" ? 0 : 1200);
+}
+/* send my guess once */
+function submitGuess(){
+  const me = byId(myId);
+  if (!me || me.locked) return;
+  const guess = selected?.id || null;
+  input.disabled = true; closeList(); input.blur();
+  $("lockBtn").disabled = true; $("lockBtn").textContent = "✔ LOCKED IN";
+  if (mode === "guest"){ me.locked = true; hostConn?.send({t:"guess", n:roundNo, guess}); }
+  else hostLock(myId, guess);
+}
+function hostLock(id, guess){
+  const p = byId(id);
+  if (!p || p.locked || (phase !== "guess" && phase !== "waiting")) return;
+  p.locked = true;
+  guesses[id] = BY_ID.hasOwnProperty(guess) ? guess : null;
+  sfx.lock();
+  broadcast({t:"locked", n:roundNo, id});
+  checkAllLocked();
+}
+function checkAllLocked(){
+  if (mode === "guest" || (phase !== "guess" && phase !== "waiting")) return;
+  if (players.every(p => p.locked)){ clearTimeout(graceTimer); phase = "waiting"; graceTimer = setTimeout(resolveRound, 600); }
+}
+function resolveRound(){
+  if (phase !== "guess" && phase !== "waiting") return;
+  const answer = CLIPS[clipIndex].answer;
+  const results = players.map(p => {
+    const guess = guesses[p.id] || null, r = judge(answer, guess);
+    p.score += r.pts; p.depth += TIERS[r.pts].layers; p.ores.push(r.ore);
+    return {id:p.id, guess, ...r};
+  }).sort((a,b) => a.pts - b.pts);       // worst first, best last
+  broadcast({t:"reveal", n:roundNo, answer, results, players:roster()});
+  playReveal(results, answer);
+}
+
+/* ---------- the dramatic reveal ---------- */
+function banner(lines){
+  $("banner").textContent = "";
+  lines.forEach(([cls,text,colour]) => {
+    const el = document.createElement("p");
+    el.className = cls; el.textContent = text;
+    if (colour) el.style.color = colour;
+    $("banner").append(el);
+  });
+  $("guessUi").hidden = true; $("banner").hidden = false;
+}
+function burst(p, colour, n, speed=1){
+  for (let i=0;i<n;i++) particles.push({id:p.id, dx:(Math.random()-.5)*8, y:p.vY, vx:(Math.random()-.5)*1.6*speed, vy:-Math.random()*2*speed, life:30+Math.random()*30, c:colour});
+}
+async function swingOnce(p, my){
+  p.swing = -1; await sleep(220);
+  if (my !== seq) return false;
+  p.swing = 1; return true;
+}
+async function playReveal(results, answer){
+  const my = ++seq;
+  phase = "reveal"; stopClip(); closeList(); input.blur();
+  $("clock").textContent = "⛏"; $("clock").classList.remove("low");
+  banner([["who","TIME TO DIG!"]]);
+  await sleep(900);
+  for (const r of results){
+    if (my !== seq) return;
+    const p = byId(r.id);
+    if (!p) continue;
+    focusId = p.id;
+    const guess = r.guess ? BY_ID[r.guess].name : "nothing";
+    const lines = [["who",p.p.name.toUpperCase()],["big-line","guessed: " + guess]];
+    banner(lines); sfx.tick();
+    await sleep(1500); if (my !== seq) return;
+    lines.push(["big-line","It was: " + BY_ID[answer].name,"#aede5c"],
+               ["", r.why + (r.km === null ? "" : ` · ${Math.round(r.km).toLocaleString("en-GB")} km`)],
+               ["gain","+" + r.pts, r.ore ? (r.ore === "coal" ? "#c9c0b5" : ORE_COL[r.ore]) : "#ff8a70"]);
+    banner(lines);
+    await sleep(900); if (my !== seq) return;
+    const layers = TIERS[r.pts].layers;
+    if (!layers){
+      if (!await swingOnce(p,my)) return;
+      sfx.clunk(); burst(p,"#9c7350",18,.8); burst(p,"#c9c4bb",5,1.5);
+      await sleep(350); p.swing = -1; await sleep(150); p.swing = 0;
+    }
+    for (let i=0;i<layers;i++){
+      if (!await swingOnce(p,my)) return;
+      sfx.clink(); sfx.crunch();
+      burst(p, band(p.vDepth)[2], 10); burst(p, ORE_COL[r.ore], 4);
+      p.vDepth++;
+      await sleep(230); if (my !== seq) return;
+    }
+    p.swing = 0; p.vDepth = p.depth; p.vScore = p.score;
+    if (r.pts === 300){ sfx.chime(); burst(p,ORE_COL.diamond,45,1.8); burst(p,"#ffffff",20,1.4); }
+    else if (layers) sfx.ore();
+    if (layers) { lines[lines.length-1][1] += ` · ${r.ore.toUpperCase()} · ${layers}m`; banner(lines); }
+    await sleep(1400);
+  }
+  if (my !== seq) return;
+  focusId = null; phase = "between";
+  const lines = [["who","ROUND COMPLETE"],["big-line","Answer: " + BY_ID[answer].name,"#aede5c"],["","“" + CLIPS[clipIndex].text + "”"]];
+  banner(lines);
+  if (mode === "guest") banner([...lines,["badge","Waiting for the host…"]]);
+  else addButton(roundNo < ROUNDS ? "NEXT ROUND ▼" : "SEE WHO WON", "green", nextRound);
+}
+function addButton(text, cls, fn){
+  const b = document.createElement("button");
+  b.textContent = text; b.className = cls; b.style.marginTop = "8px";
+  b.onclick = () => { b.disabled = true; fn(); };
+  $("banner").append(b);
+}
+
+/* ---------- finale ---------- */
+function showFinal(){
+  seq++; phase = "final"; focusId = null; stopClip(); show("game");
+  players.forEach(p => { p.vDepth = p.depth; p.vScore = p.score; p.swing = 0; });
+  const ranked = [...players].sort((a,b) => b.score - a.score), top = ranked[0]?.score ?? 0;
+  winners = top > 0 ? ranked.filter(p => p.score === top).map(p => p.id) : [];
+  $("clock").textContent = "★"; $("clock").classList.remove("low"); $("roundChip").textContent = "Results";
+  const rank = s => s >= 1300 ? "Master Spelunker" : s >= 900 ? "Crystal Prospector" : s >= 500 ? "Tunnel Explorer" : "Surface Digger";
+  const head = !winners.length ? "NOBODY BROKE GROUND!" : mode === "solo" ? rank(top).toUpperCase()
+             : winners.length > 1 ? "IT'S A TIE!" : ranked[0].p.name.toUpperCase() + " WINS!";
+  banner([["who",head]]);
+  const ul = document.createElement("ul"); ul.className = "ranks";
+  ranked.forEach((p,i) => {
+    const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("span");
+    a.textContent = `${i+1}. ${p.p.name}`;
+    const found = p.ores.filter(Boolean);
+    b.textContent = `${p.score} pts · ${p.depth}m` + (mode === "solo" && found.length ? ` · ${found.join(", ")}` : "");
+    li.append(a,b); ul.append(li);
+  });
+  $("banner").append(ul);
+  if (mode === "guest") banner_note("Waiting for the host to play again…");
+  else addButton("PLAY AGAIN", "gold", () => {
+    if (mode === "solo") return startGame();
+    phase = "lobby"; winners = [];
+    players.forEach(p => Object.assign(p, newPlayer(p.id,p.p)));
+    openLobby(); pushLobby();
+  });
+  sfx.fanfare();
+}
+function banner_note(text){ const el = document.createElement("p"); el.className = "badge"; el.textContent = text; $("banner").append(el); }
+
+/* ---------- autocomplete ---------- */
+const input = $("guess"), list = $("list");
+let selected = null, matches = [], active = 0;
+const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]+/g," ").trim();
+function search(q){
+  const n = norm(q);
+  if (!n) return [];
+  return PLACES.map(p => {
+    const name = norm(p.name), words = (name+" "+p.extra).split(" ");
+    const r = name.startsWith(n) ? 0 : words.some(w => w.startsWith(n)) ? 1 : n.split(" ").every(part => words.some(w => w.startsWith(part))) ? 2 : -1;
+    return {p,r};
+  }).filter(x => x.r >= 0).sort((a,b) => a.r-b.r || a.p.name.localeCompare(b.p.name)).slice(0,8).map(x => x.p);
+}
+function closeList(){ list.hidden = true; input.setAttribute("aria-expanded","false"); }
+function renderList(){
+  list.textContent = "";
+  matches.forEach((p,i) => {
+    const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("small");
+    li.setAttribute("role","option"); li.setAttribute("aria-selected", i === active);
+    a.textContent = p.name; b.textContent = p.group === "english" ? "English accent" : p.family;
+    li.append(a,b);
+    li.onmousedown = e => e.preventDefault();
+    li.onclick = () => choose(p);
+    list.append(li);
+  });
+  list.hidden = !matches.length;
+  input.setAttribute("aria-expanded", String(!list.hidden));
+  list.children[active]?.scrollIntoView({block:"nearest"});
+}
+function choose(p){ selected = p; input.value = p.name; $("lockBtn").disabled = false; closeList(); }
+input.oninput = () => { selected = null; $("lockBtn").disabled = true; matches = search(input.value); active = 0; renderList(); };
+input.onkeydown = e => {
+  if (e.isComposing) return;
+  if (!list.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp")){
+    e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length; renderList();
+  } else if (e.key === "Enter"){
+    e.preventDefault();
+    if (e.repeat) return;
+    if (!list.hidden) choose(matches[active]); else if (selected && phase === "guess") submitGuess();
+  } else if (e.key === "Escape") closeList();
+};
+input.onblur = closeList;
+$("lockBtn").onclick = () => phase === "guess" && selected && submitGuess();
+$("replayBtn").onclick = () => playClip(clipIndex);
+$("peekBtn").onclick = () => $("audioMsg").textContent = "Test answer: " + BY_ID[CLIPS[clipIndex].answer].name;
+
+/* ---------- drawing loop ---------- */
+const cam = {y:-30, z:1};
+function drawStage(t){
+  const [g,w,h] = fit($("stage"));
+  const S = 2.3, n = Math.max(players.length,1);
+  const colW = Math.min(w/S/n, 80), worldW = colW*n, HUD = 52;
+  players.forEach(p => { p.vY += (p.vDepth*LH - p.vY) * .2; });
+  // camera: follow the digger, otherwise frame everyone
+  const ys = players.map(p => p.vY), lo = Math.min(...ys,0), hi = Math.max(...ys,0);
+  const focus = byId(focusId);
+  let tz = 1, ty;
+  const viewH = (h-HUD)/S;
+  if (focus) ty = focus.vY - viewH*.45;
+  else {
+    const top = phase === "final" ? 0 : Math.min(...ys, hi);
+    const span = hi - top + 80;
+    tz = Math.min(phase === "final" ? .85 : 1, Math.max(.35, viewH/span));
+    ty = (top + hi)/2 - 8 - viewH/tz/2;
+  }
+  ty = Math.max(ty, -44);
+  cam.y += (ty-cam.y)*.08; cam.z += (tz-cam.z)*.08;
+  const k = S*cam.z, ox = w/2 - worldW*k/2;
+  const colX = i => colW*(i+.5);
+  g.save(); g.translate(ox, HUD - cam.y*k); g.scale(k,k);
+  const x0 = -ox/k, x1 = (w-ox)/k, y0 = cam.y - HUD/k, y1 = cam.y + (h-HUD)/k;
+  terrain(g,x0,x1,y0,y1);
+  players.forEach((p,i) => {
+    const x = colX(i), sw = Math.min(colW-3, 26), depth = p.vY;
+    // shaft walls, hole and the ores uncovered so far
+    g.fillStyle = "#1a100b"; g.fillRect(x-sw/2, -2, sw, depth+2);
+    g.fillStyle = "#0007"; g.fillRect(x-sw/2-2, 0, 2, depth); g.fillRect(x+sw/2, 0, 2, depth);
+    let row = 0;
+    p.ores.forEach(ore => {
+      const len = ore === "diamond" ? 6 : ore === "gold" || ore === "emerald" ? 4 : ore === "iron" ? 2 : ore ? 1 : 0;
+      for (let j=0;j<len;j++,row++) if (row < p.vDepth){
+        g.fillStyle = ORE_COL[ore];
+        const left = row % 2, ex = left ? x-sw/2-2 : x+sw/2-2;
+        g.fillRect(ex, row*LH+5, 4, 3); g.fillRect(ex+1, row*LH+3, 2, 2);
+      }
+    });
+    for (let ly = LH*4; ly < depth-20; ly += LH*5) lantern(g, x-sw/2+3, ly, t);
+    g.fillStyle = band(p.vDepth)[3]; g.fillRect(x-sw/2, depth, sw, 2);
+    if (p.id === focusId){ lantern(g, x-sw/2+2, depth-22, t); }
+    drawMiner(g, x-2, depth, p.p, t, p.swing);
+    if (p.locked && (phase === "guess" || phase === "waiting")){
+      g.fillStyle = "#140d09"; g.fillRect(x-7, depth-39, 14, 12);
+      g.fillStyle = "#8df55a"; [[-5,-33],[-3,-31],[-1,-33],[1,-35],[3,-37]].forEach(([a,b]) => g.fillRect(x+a, depth+b, 3, 3));
+    }
+    if (winners.includes(p.id)) trophy(g, x, depth-26 - (Math.sin(t/250)>0?2:0));
+  });
+  particles = particles.filter(q => --q.life > 0);
+  particles.forEach(q => {
+    const i = players.findIndex(p => p.id === q.id);
+    if (i < 0) return;
+    q.dx += q.vx; q.y += q.vy; q.vy += .09;
+    g.fillStyle = q.c; g.fillRect(colX(i)+q.dx, q.y-4, 2, 2);
+  });
+  g.restore();
+  // name / score / depth plate above each shaft
+  g.textAlign = "center";
+  players.forEach((p,i) => {
+    const cw = colW*k, x = ox + colX(i)*k, bw = Math.min(cw-4, 108);
+    g.fillStyle = "#140d09e6"; g.fillRect(x-bw/2, 3, bw, HUD-8);
+    g.fillStyle = p.id === myId ? "#ffc24a" : "#8b8378"; g.fillRect(x-bw/2, 3, bw, 3);
+    const size = Math.max(12, Math.min(18, bw/4.2));
+    g.font = `${size}px VT323, monospace`;
+    g.fillStyle = "#f8ecd2"; g.fillText(p.p.name, x, 19, bw-4);
+    g.fillStyle = "#ffc24a"; g.fillText(p.vScore + "pt", x, 31, bw-4);
+    g.fillStyle = "#aede5c"; g.fillText(p.vDepth + "m", x, 42, bw-4);
+  });
+}
+function drawLineup(t){
+  const [g,w,h] = fit($("lineup"));
+  const S = w < 420 ? 2.2 : 2.8, W = w/S, H = h/S, floor = H-18;
+  g.save(); g.scale(S,S);
+  terrain(g,0,W,0,H);
+  g.fillStyle = "#1a100b"; g.fillRect(3, floor-52, W-6, 52);
+  g.fillStyle = "#5c3b22"; for (let x=6;x<W;x+=42){ g.fillRect(x, floor-52, 4, 52); }
+  g.fillRect(3, floor-52, W-6, 4);
+  lantern(g, W*.12, floor-40, t); lantern(g, W*.88, floor-40, t);
+  const cw = (W-10)/Math.max(players.length,1);
+  players.forEach((p,i) => drawMiner(g, 5+cw*(i+.5)-2, floor, p.p, t + i*300));
+  g.restore();
+  g.textAlign = "center"; g.font = "18px VT323, monospace";
+  players.forEach((p,i) => {
+    g.fillStyle = p.id === myId ? "#ffc24a" : "#f8ecd2";
+    g.fillText(p.p.name, (5+cw*(i+.5))*S, h-12, cw*S-2);
+  });
+}
+function drawPreview(t){
+  const [g] = fit($("preview"));
+  g.save(); g.scale(5,5);
+  g.fillStyle = "#1a100b"; g.fillRect(0,0,36,38);
+  lantern(g,6,10,t);
+  g.fillStyle = "#57524b"; g.fillRect(0,33,36,5); g.fillStyle = "#716b62"; g.fillRect(0,33,36,1);
+  const cycle = t % 2200;
+  drawMiner(g, 16, 33, profile, t, cycle > 1750 ? (cycle > 1970 ? 1 : -1) : 0);
+  g.restore();
+}
+function drawBackground(t){
+  const [g,w,h] = fit($("bg"));
+  const S = 3, W = w/S, H = h/S;
+  g.save(); g.scale(S,S);
+  g.translate(0, 46);
+  terrain(g, 0, W, -46, H-46);
+  // tunnels carved through the cross-section
+  [[.04,.45,3],[.5,.46,9],[.2,.6,17]].forEach(([x,len,row],i) => {
+    const y = row*LH, tx = W*x, tw = W*len;
+    if (y > H-46) return;
+    g.fillStyle = "#1a100b"; g.fillRect(tx, y, tw, LH*2);
+    lantern(g, tx+8, y+8, t); lantern(g, tx+tw-8, y+8, t);
+    drawMiner(g, tx+tw*.5, y+LH*2, {hat:i*2%6,shirt:i,skin:i+1,pick:i+1}, t+i*500, (t+i*400)%900 > 650 ? 1 : 0);
+  });
+  g.restore();
+  g.fillStyle = "#0e080566"; g.fillRect(0,0,w,h);
+}
+function frame(t){
+  drawBackground(t);
+  if (screen === "custom") drawPreview(t);
+  if (screen === "lobby") drawLineup(t);
+  if (screen === "game") drawStage(t);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- title ---------- */
+$("soloBtn").onclick = () => { netClose(); players = []; mode = "solo"; openCustom(); };
+$("hostBtn").onclick = () => { netClose(); players = []; mode = "host"; phase = "idle"; openCustom(); };
+$("code").oninput = e => e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g,"");
+$("joinForm").onsubmit = e => {
+  e.preventDefault();
+  const code = $("code").value.toUpperCase();
+  if (code.length !== 4){ $("titleMsg").textContent = "Enter the 4-letter room code."; return; }
+  unlockAudio(); netClose(); players = []; mode = "guest"; phase = "idle"; roomCode = code; openCustom();
+};
+const invite = new URLSearchParams(location.search).get("room");
+if (invite){ $("code").value = invite.toUpperCase().slice(0,4); $("titleMsg").textContent = "You're invited! Press JOIN ROOM."; }
+window.addEventListener("pagehide", () => peer?.destroy());
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
